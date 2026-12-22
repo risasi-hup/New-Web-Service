@@ -1,0 +1,1 @@
+{"name":"kindwave","private":true,"scripts":{"start":"node server.js"},"dependencies":{"express":"^4","ethers":"^6"}}
