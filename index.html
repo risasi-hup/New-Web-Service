@@ -134,7 +134,7 @@ tbody tr.sel{background:color-mix(in srgb,var(--sold) 12%,transparent)}
 <p><select id="kwLang" aria-label="Dil"></select> <button id="kwSnd">Sesi aç</button></p>
 <div id="kwStage"><div id="kwM"></div><p id="kwCap" aria-live="off"></p></div>
 <p><button id="kwOwn">Site sahibi girişi</button></p>
-<div id="kwPanel" hidden><p id="kwStat"></p><label id="kwDrop">Video veya fotoğrafları buraya sürükleyip bırakın ya da dokunup seçin<input id="kwFile" type="file" multiple accept="video/mp4,video/webm,image/jpeg,image/png,image/webp" hidden></label><ul id="kwList"></ul></div>
+<div id="kwPanel" hidden><p id="kwStat"></p><label id="kwDrop">Video veya fotoğrafları buraya sürükleyip bırakın ya da dokunup seçin<input id="kwFile" type="file" multiple accept="video/mp4,video/webm,image/jpeg,image/png,image/webp" hidden></label><ul id="kwList"></ul><h3>Satış ekle</h3><p>Ödemeyi cüzdanında gördükten sonra girin.</p><p><input id="sG" type="date" aria-label="Gün"> <input id="sS" type="time" aria-label="Başlangıç saati"> <input id="sN" type="number" min="1" placeholder="Dakika" aria-label="Dakika sayısı"> <input id="sK" placeholder="Reklamveren" aria-label="Reklamveren"> <input id="sT" placeholder="İşlem kodu (isteğe bağlı)" aria-label="İşlem kodu"> <button id="sAdd">Satışı kaydet</button> <button id="sDel">Bu gün ve saatteki satışı sil</button></p></div>
 <style>#kwStage{position:relative;aspect-ratio:16/9;background:linear-gradient(160deg,#35476b,#c9805a);border-radius:8px;overflow:hidden}#kwM>*{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;animation:kwin 1.2s ease}#kwM>img{animation:kwin 1.2s ease,kwz 9s linear forwards}#kwCap{position:absolute;left:0;right:0;bottom:8%;margin:0;padding:0 16px;text-align:center;color:#fff;font-size:clamp(16px,3.5vw,30px);text-shadow:0 2px 8px #000;pointer-events:none}@keyframes kwin{from{opacity:0}}@keyframes kwz{to{transform:scale(1.08)}}@media(prefers-reduced-motion:reduce){#kwM>*{animation:none!important}}#kwDrop{display:block;border:2px dashed;border-radius:8px;padding:28px;text-align:center;cursor:pointer}</style>
 <p id="kwWal"></p>
 </section>
@@ -181,6 +181,10 @@ fetch('/kw/visit',{method:'POST',headers:{'x-id':id}}).catch(()=>{});
 q('kwOwn').onclick=async()=>{if(!P)return say('Sahip girişi için sayfayı cüzdan uygulamasında açın.');try{const[from]=await P.request({method:'eth_requestAccounts'});if(from.toLowerCase()!==OWNER.toLowerCase())return say('Bu cüzdan site sahibi değil.');
 const{msg}=await api('/kw/nonce');const sig=await P.request({method:'personal_sign',params:[msg,from]});token=(await api('/kw/login',{method:'POST',headers:{'x-msg':encodeURIComponent(msg),'x-sig':sig}})).token;
 const st=await api('/kw/stats');q('kwStat').textContent=`Toplam giriş: ${st.views} · Farklı ziyaretçi: ${st.unique} · Bugün: ${st.today}`;q('kwPanel').hidden=false}catch{say('Giriş yapılamadı.')}};
+const tab=crypto.randomUUID(),ping=()=>{if(document.visibilityState==='visible')fetch('/pilot/ping',{method:'POST',headers:{'x-id':tab}}).catch(()=>{})};ping();setInterval(ping,15000);
+const dk=()=>{const[a,b]=q('sS').value.split(':').map(Number);return a*60+b};
+q('sAdd').onclick=()=>api('/pilot/satis',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({gun:q('sG').value,b:dk(),n:+q('sN').value,k:q('sK').value,tx:q('sT').value.trim()})}).then(()=>say('Satış kaydedildi.')).catch(()=>say('Kaydedilemedi: alanları ve çakışmayı kontrol edin.'));
+q('sDel').onclick=()=>api('/pilot/satis/'+q('sG').value+'/'+dk(),{method:'DELETE'}).then(()=>say('Silindi.')).catch(()=>say('Silinemedi.'));
 async function up(files){for(const f of files){say(f.name+' yükleniyor…');try{await api('/kw/upload',{method:'POST',headers:{'content-type':f.type},body:f});say('Yüklendi.')}catch{say(f.name+' yüklenemedi (tür veya boyut).')}}load()}
 q('kwFile').onchange=e=>up(e.target.files);const d=q('kwDrop');d.ondragover=e=>e.preventDefault();d.ondrop=e=>{e.preventDefault();up(e.dataTransfer.files)};
 })();
@@ -243,8 +247,8 @@ q('kwFile').onchange=e=>up(e.target.files);const d=q('kwDrop');d.ondragover=e=>e
     <summary>Nasıl ölçüyoruz?</summary>
     <p>Pilot, reklamın gösterildiği sayfada çalışır. Sekme açık ve görünürken 15 saniyede bir sunucuya anonim bir yoklama yollar. Arka plandaki sekmeler sayılmaz.</p>
     <p>Bir dakikada en az bir yoklama gönderen her benzersiz sekme, o dakikanın bir izleyicisi sayılır. Çarktaki mavi çubuk, bir saatte ölçülen dakikaların ortalamasıdır.</p>
-    <p>Çerez kullanılmaz. Her sekmeye rastgele bir kimlik verilir ve sekme kapanınca silinir. IP adresi diske yazılmaz. Aynı ağdan gelen çok sayıda oturum sınırlanır, ama bu sayı bot trafiğini tamamen dışlayamaz. Bu yüzden ham kayıt açıktır.</p>
-    <p>Pilot kapalıyken geçen dakikalar 0 sayılmaz, “ölçülmedi” olarak kalır. Kayıttaki her dakika bir öncekine mühürle bağlıdır; geçmişte bir dakikayı değiştirmek sonraki tüm mühürleri bozar.</p>
+    <p>Çerez kullanılmaz. Ölçüm için her sekmeye geçici bir kimlik verilir; ziyaretçi sayımı için tarayıcıda ayrıca rastgele bir kimlik saklanır. IP adresi diske yazılmaz. Bot trafiği tamamen dışlanamaz.</p>
+    <p>Sunucunun kapalı olduğu dakikalar “ölçülmedi” olarak kalır. Satışlar site sahibi tarafından elle girilir.</p>
   </details>
   <p class="seal" id="seal"></p>
 </footer>
@@ -545,7 +549,7 @@ function renderStatus() {
   if (DEMO) { dot.className = 'dot off'; txt.textContent = 'Örnek veri'; age.textContent = ''; msg = 'Örnek veri: bu sayfa gerçek bir pilota bağlı değil, ekrandaki sayılar uydurma.'; }
   else if (failed) {
     dot.className = 'dot off'; txt.textContent = 'Pilot yanıt vermiyor'; age.textContent = lastOk ? `Son veri ${ago(Date.now() - lastOk)} önce` : '';
-    msg = 'Pilot sunucusuna ulaşılamıyor.' + (lastOk ? ` Ekrandaki veri ${ago(Date.now() - lastOk)} önce alındı.` : ' Bu sayfa pilot-server.js ile birlikte çalışır.');
+    msg = 'Pilot sunucusuna ulaşılamıyor.' + (lastOk ? ` Ekrandaki veri ${ago(Date.now() - lastOk)} önce alındı.` : '');
   } else if (S) {
     dot.className = 'dot'; txt.textContent = 'Pilot açık'; age.textContent = `Son güncelleme ${ago(Date.now() - lastOk)} önce`;
     if (S.muhur && !S.muhur.ok) msg = 'Ölçüm kaydında tutarsızlık var: bir satır değiştirilmiş ya da bozulmuş olabilir.';
